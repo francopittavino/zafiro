@@ -38,15 +38,18 @@ export async function GET(request: Request) {
     if (lista[0]) fotos.push({ titulo: d.titulo, url: lista[0].url, ancho: lista[0].ancho, alto: lista[0].alto });
   }
 
-  // De un lote: el mapa donde está marcado (resaltado). Si no, los mapas de los campos con todos sus lotes.
+  // De un lote: el mapa donde está marcado (resaltado). Si no, los mapas de los campos solo con
+  // los lotes que entran en el informe (ej. filtrando por cultivo no se dibujan los de otros cultivos).
   const mapas: MapaPdf[] = [];
   if (lote) {
     const campo = informe.datos.campos.find((c) => c.id === lote.campoId);
     const mapa = await mapaDelLote(lote, campo, informe.datos.lotes);
     if (mapa) mapas.push(mapa);
   } else {
+    const idsInforme = new Set(informe.filas.map((f) => f.lote.id));
+    const lotesInforme = informe.datos.lotes.filter((l) => idsInforme.has(l.id));
     for (const campo of informe.datos.campos.filter((c) => campos.includes(c.id))) {
-      mapas.push(...(await mapasConLotes(campo, informe.datos.lotes)));
+      mapas.push(...(await mapasConLotes(campo, lotesInforme)));
     }
   }
 
