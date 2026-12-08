@@ -11,7 +11,9 @@ export function proxy(request: NextRequest) {
   if (modoDemo()) return NextResponse.next();
   const tieneCookie = request.cookies.has(COOKIE_SESION);
 
-  if (!tieneCookie && request.nextUrl.pathname !== "/") {
+  // /api/ping lo llaman los crons (sin cookie); se protege con CRON_SECRET.
+  const publica = request.nextUrl.pathname === "/" || request.nextUrl.pathname === "/api/ping";
+  if (!tieneCookie && !publica) {
     return NextResponse.redirect(new URL("/", request.url));
   }
   return NextResponse.next();

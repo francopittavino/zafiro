@@ -162,6 +162,7 @@ Principios ya acordados como recomendación:
 | 2026-10-27 | **Informe de un solo lote** (filtro de lote o cierre de un cultivo): el PDF trae solo el mapa donde está marcado ese lote (resaltado) y la última foto del lote, sin la foto del campo. Los informes de campo o de productor siguen con todos los mapas de sus campos | Error que reportó el cliente: el informe de un lote traía los mapas de todos los lotes del campo |
 | 2026-10-27 | Se borra la columna `campos.foto_mapa_id` (migración **0010 aplicada**): ningún código la usaba desde los varios mapas por campo | Limpieza pedida por el dev |
 | 2026-10-27 | **No se cambia el PIN** por uno más largo | Decisión del dev |
+| 2026-12-08 | **Ping diario a la base** (`/api/ping`, protegido con `CRON_SECRET`, cargado en `.env.local`, Vercel Production y secrets de GitHub): lo llaman el **cron de Vercel** (`vercel.json`, 08:00 ART) para que Supabase Free no pause el proyecto, y un **workflow de GitHub** (`.github/workflows/ping.yml`, 18:00 ART) que falla si la base no responde → **GitHub manda un mail** al dev | Supabase pausó el proyecto por inactividad y el cliente reportó el sistema caído |
 
 ## 5. Preguntas abiertas
 
