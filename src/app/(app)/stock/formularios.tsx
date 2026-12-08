@@ -42,6 +42,7 @@ function FormMovimiento({
             fecha: String(f.get("fecha")),
             cantidad,
             proveedorId: proveedor ? Number(proveedor) : null,
+            vencimiento: String(f.get("vencimiento") ?? "") || null,
             nota: String(f.get("nota") ?? ""),
           }),
         );
@@ -92,6 +93,12 @@ function FormMovimiento({
           <input name="fecha" type="date" className={entrada} defaultValue={hoyIso()} required />
         </label>
       </div>
+      {tipo === "ingreso" && (
+        <label className={etiqueta}>
+          Vence
+          <input name="vencimiento" type="date" className={entrada} />
+        </label>
+      )}
       {tipo === "ingreso" && (
         <label className={etiqueta}>
           Proveedor
@@ -148,6 +155,7 @@ export function FilaMovimiento({ movimiento, producto }: { movimiento: Movimient
         <span className="block truncate font-bold">{producto?.nombre ?? "Insumo"}</span>
         <span className="text-muted-foreground block truncate text-xs">
           {TEXTO_TIPO[movimiento.tipo]}
+          {movimiento.vencimiento && ` · vence ${fechaCorta(movimiento.vencimiento)}`}
           {movimiento.proveedor && ` · ${movimiento.proveedor}`}
           {movimiento.nota && ` · ${movimiento.nota}`}
           {movimiento.laborId && (

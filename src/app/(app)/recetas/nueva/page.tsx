@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Encabezado } from "@/components/app/encabezado";
 import { obtenerDatos } from "@/lib/datos";
 import { recetaPorId } from "@/lib/recetas";
+import { reservasDeRecetas } from "@/lib/stock";
 import { FormularioReceta } from "../formulario-receta";
 
 /**
@@ -10,7 +11,7 @@ import { FormularioReceta } from "../formulario-receta";
  */
 export default async function NuevaReceta({ searchParams }: PageProps<"/recetas/nueva">) {
   const { lote, receta: editar } = await searchParams;
-  const datos = await obtenerDatos();
+  const [datos, reservas] = await Promise.all([obtenerDatos(), reservasDeRecetas()]);
   const inicial = typeof editar === "string" ? await recetaPorId(Number(editar)) : undefined;
   if (inicial === null) notFound();
 
@@ -29,6 +30,8 @@ export default async function NuevaReceta({ searchParams }: PageProps<"/recetas/
         personalizados={datos.camposPersonalizados ?? []}
         inicial={inicial}
         loteInicial={typeof lote === "string" ? Number(lote) : undefined}
+        stock={datos.stock ?? []}
+        reservas={reservas.filter((r) => r.recetaId !== inicial?.id)}
       />
     </>
   );

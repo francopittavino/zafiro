@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { FileUp, Trash2 } from "lucide-react";
-import type { Campo, CampoPersonalizado, Lote, Producto } from "@/lib/datos";
+import type { Campo, CampoPersonalizado, Existencia, Lote, Producto } from "@/lib/datos";
 import type { Receta } from "@/lib/recetas";
+import type { Reserva } from "@/lib/stock";
 import { MasDatos, areaTexto, entrada, etiqueta } from "@/components/app/altas";
 import { CamposExtra, leerExtras } from "@/components/app/campos-extra";
 import { NOMBRE_CATEGORIA, hoyIso, leerNumero, num, numeroEditable } from "@/lib/formato";
@@ -23,11 +24,17 @@ export function FormularioReceta({
   personalizados,
   inicial,
   loteInicial,
+  stock,
+  reservas,
 }: {
   campos: Campo[];
   lotes: Lote[];
   productos: Producto[];
   personalizados: CampoPersonalizado[];
+  /** Existencias de cada productor. */
+  stock: Existencia[];
+  /** Reservas de las otras recetas pendientes (sin esta). */
+  reservas: Reserva[];
   /** Si viene, se edita esa receta. */
   inicial?: Receta;
   loteInicial?: number;
@@ -47,6 +54,13 @@ export function FormularioReceta({
   /** PDF de la receta oficial de la provincia: se sube después de guardar la receta. */
   const [oficial, setOficial] = useState<File | null>(null);
   const lote = lotes.find((l) => String(l.id) === loteId);
+  // La receta reserva del stock del productor dueño del campo (si el campo no tiene productor, no reserva).
+  const productorId = lote ? (campos.find((c) => c.id === lote.campoId)?.productorId ?? null) : null;
+  const disponibleDe = (productoId: number) =>
+    (stock.find((s) => s.productorId === productorId && s.productoId === productoId)?.cantidad ?? 0) -
+    reservas
+      .filter((r) => r.productorId === productorId && r.productoId === productoId)
+      .reduce((t, r) => t + r.cantidad, 0);
   const haNum = leerNumero(superficie) || 0;
   const extras = personalizados.filter((c) => c.entidad === "receta");
 
@@ -301,6 +315,13 @@ export function FormularioReceta({
                   </span>
                 </p>
               </div>
+              {productorId != null && (
+                <p className={cn("text-xs", disponibleDe(p.id) - dosis * haNum < 0 ? "text-destructive" : "text-muted-foreground")}>
+                  Disponible del productor: {num(disponibleDe(p.id))} {p.unidad}
+                  {dosis * haNum > 0 && ` · después de esta receta: ${num(disponibleDe(p.id) - dosis * haNum)} ${p.unidad}`}
+                  {disponibleDe(p.id) - dosis * haNum < 0 && " (no alcanza)"}
+                </p>
+              )}
             </div>
           );
         })}

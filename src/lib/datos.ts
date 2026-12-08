@@ -557,6 +557,7 @@ export type Movimiento = {
   fecha: string;
   tipo: "ingreso" | "aplicacion" | "ajuste";
   cantidad: number;
+  vencimiento: string | null;
   laborId: number | null;
   proveedor: string | null;
   nota: string | null;
@@ -578,6 +579,7 @@ export async function movimientosDeProductor(productorId: number, limite = 100):
     fecha: m.fecha,
     tipo: m.tipo,
     cantidad: Number(m.cantidad),
+    vencimiento: m.vencimiento,
     laborId: m.laborId,
     proveedor,
     nota: m.nota,

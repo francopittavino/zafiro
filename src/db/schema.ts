@@ -647,6 +647,11 @@ export const movimientosStock = pgTable(
     tipo: tipoMovimientoStockEnum().notNull(),
     /** Positiva entra, negativa sale (en la unidad del producto). */
     cantidad: numeric({ precision: 14, scale: 4 }).notNull(),
+    /**
+     * Vencimiento de la partida (solo ingresos). Las salidas no dicen de qué partida salen:
+     * se descuentan primero de la que vence antes (ver `src/lib/stock.ts`).
+     */
+    vencimiento: date(),
     laborId: integer().references(() => labores.id, { onDelete: "cascade" }),
     proveedorId: integer().references(() => proveedores.id),
     nota: text(),

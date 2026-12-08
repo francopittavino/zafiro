@@ -18,6 +18,8 @@ export type DatosMovimiento = {
   /** Ingreso: cantidad que entra. Ajuste: cantidad real contada (se guarda la diferencia). */
   tipo: "ingreso" | "ajuste";
   cantidad: number;
+  /** Vencimiento de la partida (solo ingresos, opcional). */
+  vencimiento?: string | null;
   proveedorId?: number | null;
   nota?: string;
 };
@@ -31,6 +33,7 @@ export async function registrarMovimiento(datos: DatosMovimiento): Promise<Resul
   if (!numero(datos.cantidad) || (datos.tipo === "ingreso" ? datos.cantidad <= 0 : datos.cantidad < 0))
     return { ok: false, error: datos.tipo === "ingreso" ? "La cantidad tiene que ser mayor a 0." : "La cantidad no es válida." };
   if (datos.proveedorId != null && !Number.isInteger(datos.proveedorId)) return { ok: false, error: "Proveedor inválido." };
+  if (datos.vencimiento && !fechaValida(datos.vencimiento)) return { ok: false, error: "La fecha de vencimiento no es válida." };
   if (modoDemo()) return { ok: true, demo: true };
 
   let cantidad = datos.cantidad;
@@ -52,6 +55,7 @@ export async function registrarMovimiento(datos: DatosMovimiento): Promise<Resul
       tipo: datos.tipo,
       cantidad: String(cantidad),
       proveedorId: datos.tipo === "ingreso" ? (datos.proveedorId ?? null) : null,
+      vencimiento: datos.tipo === "ingreso" ? datos.vencimiento || null : null,
       nota: datos.nota?.trim() || null,
     })
     .returning({ id: movimientosStock.id });
