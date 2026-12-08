@@ -78,6 +78,20 @@
       "when": 1793108018002,
       "tag": "0010_borrar_foto_mapa",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796771595093,
+      "tag": "0011_stock_por_productor",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796771690505,
+      "tag": "0012_stock_sin_campo",
+      "breakpoints": true
     }
   ]
 }

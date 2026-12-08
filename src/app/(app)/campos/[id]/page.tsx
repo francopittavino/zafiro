@@ -27,7 +27,7 @@ export default async function FichaCampo({ params }: PageProps<"/campos/[id]">) 
   const [galeria, mapas] = await Promise.all([fotosDe({ tipo: "campo", id: campo.id }), mapasDeCampos([campo.id])]);
   const personalizados = datos.camposPersonalizados ?? [];
   const gastosDelCampo = (datos.gastos ?? []).filter((g) => g.campoId === campo.id);
-  const conStock = (datos.stock ?? []).filter((s) => s.campoId === campo.id && s.cantidad !== 0).length;
+  const conStock = (datos.stock ?? []).filter((s) => s.productorId === campo.productorId && s.cantidad !== 0).length;
   const ficha = [
     { nombre: "Productor", valor: productor?.nombre },
     { nombre: "Localidad", valor: [campo.localidad, campo.provincia].filter(Boolean).join(", ") },
@@ -82,11 +82,11 @@ export default async function FichaCampo({ params }: PageProps<"/campos/[id]">) 
 
           <div className="grid grid-cols-2 gap-2">
             <Link
-              href={`/stock?campo=${campo.id}`}
+              href={productor ? `/stock?productor=${productor.id}` : "/stock"}
               className="bg-card hover:bg-muted flex h-12 items-center justify-center gap-2 rounded-xl border text-sm font-bold"
             >
               <Boxes className="size-5" aria-hidden />
-              Stock ({conStock})
+              {productor ? `Stock (${conStock})` : "Stock"}
             </Link>
             <a
               href={`/informes/pdf?campo=${campo.id}`}

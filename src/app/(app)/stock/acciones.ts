@@ -12,7 +12,7 @@ const fechaValida = (f: unknown) => typeof f === "string" && /^\d{4}-\d{2}-\d{2}
 const numero = (n: unknown) => typeof n === "number" && Number.isFinite(n);
 
 export type DatosMovimiento = {
-  campoId: number;
+  productorId: number;
   productoId: number;
   fecha: string;
   /** Ingreso: cantidad que entra. Ajuste: cantidad real contada (se guarda la diferencia). */
@@ -24,8 +24,8 @@ export type DatosMovimiento = {
 
 export async function registrarMovimiento(datos: DatosMovimiento): Promise<ResultadoAlta> {
   await verificarSesion();
-  if (!Number.isInteger(datos.campoId) || !Number.isInteger(datos.productoId))
-    return { ok: false, error: "Elegí el campo y el insumo." };
+  if (!Number.isInteger(datos.productorId) || !Number.isInteger(datos.productoId))
+    return { ok: false, error: "Elegí el productor y el insumo." };
   if (datos.tipo !== "ingreso" && datos.tipo !== "ajuste") return { ok: false, error: "Movimiento inválido." };
   if (!fechaValida(datos.fecha)) return { ok: false, error: "La fecha no es válida." };
   if (!numero(datos.cantidad) || (datos.tipo === "ingreso" ? datos.cantidad <= 0 : datos.cantidad < 0))
@@ -38,7 +38,7 @@ export async function registrarMovimiento(datos: DatosMovimiento): Promise<Resul
     const [{ actual }] = await db
       .select({ actual: sql<string | null>`sum(${movimientosStock.cantidad})` })
       .from(movimientosStock)
-      .where(and(eq(movimientosStock.campoId, datos.campoId), eq(movimientosStock.productoId, datos.productoId)));
+      .where(and(eq(movimientosStock.productorId, datos.productorId), eq(movimientosStock.productoId, datos.productoId)));
     cantidad = datos.cantidad - Number(actual ?? 0);
     if (cantidad === 0) return { ok: false, error: "El stock ya es ese: no hay nada que ajustar." };
   }
@@ -46,7 +46,7 @@ export async function registrarMovimiento(datos: DatosMovimiento): Promise<Resul
   const [fila] = await db
     .insert(movimientosStock)
     .values({
-      campoId: datos.campoId,
+      productorId: datos.productorId,
       productoId: datos.productoId,
       fecha: datos.fecha,
       tipo: datos.tipo,

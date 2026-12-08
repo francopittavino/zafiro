@@ -3,25 +3,25 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
-import type { Campo, Catalogo, Movimiento, Producto } from "@/lib/datos";
+import type { Catalogo, Movimiento, Producto, Productor } from "@/lib/datos";
 import { BotonAlta, Pie, entrada, etiqueta, useEnvio } from "@/components/app/altas";
 import { NOMBRE_CATEGORIA, fechaCorta, hoyIso, leerNumero, num } from "@/lib/formato";
 import { eliminarMovimiento, registrarMovimiento } from "./acciones";
 
 function FormMovimiento({
   tipo,
-  campos,
+  productores,
   productos,
   proveedores,
-  campoId,
+  productorId,
   productoId,
   alGuardar,
 }: {
   tipo: "ingreso" | "ajuste";
-  campos: Campo[];
+  productores: Productor[];
   productos: Producto[];
   proveedores: Catalogo[];
-  campoId?: number;
+  productorId?: number;
   productoId?: number;
   alGuardar: (id?: number) => void;
 }) {
@@ -37,7 +37,7 @@ function FormMovimiento({
         enviar(() =>
           registrarMovimiento({
             tipo,
-            campoId: Number(f.get("campoId")),
+            productorId: Number(f.get("productorId")),
             productoId: Number(f.get("productoId")),
             fecha: String(f.get("fecha")),
             cantidad,
@@ -49,14 +49,14 @@ function FormMovimiento({
       className="flex flex-col gap-3"
     >
       <label className={etiqueta}>
-        Campo *
-        <select name="campoId" className={entrada} defaultValue={campoId ?? ""} required>
+        Productor *
+        <select name="productorId" className={entrada} defaultValue={productorId ?? ""} required>
           <option value="" disabled>
             Elegí…
           </option>
-          {campos.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nombre}
+          {productores.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.nombre}
             </option>
           ))}
         </select>
@@ -117,7 +117,7 @@ function FormMovimiento({
   );
 }
 
-type Opciones = { campos: Campo[]; productos: Producto[]; proveedores: Catalogo[]; campoId?: number };
+type Opciones = { productores: Productor[]; productos: Producto[]; proveedores: Catalogo[]; productorId?: number };
 
 export function BotonesStock(props: Opciones) {
   return (

@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { db, dbTx } from "@/db";
 import {
   aportes,
+  campos,
   laborInsumos,
   labores,
   lotes,
@@ -40,7 +41,7 @@ export type DatosLabor = {
   recetaId: number | null;
   extras: Record<string, string>;
   insumos: { productoId: number; dosis: number; precio: number }[];
-  /** Descontar los productos del stock del campo. */
+  /** Descontar los productos del stock del productor del campo (si el campo no tiene productor, no se descuenta). */
   descontarStock: boolean;
   /** Orden de trabajo de la que sale la labor: queda como realizada. */
   ordenId?: number | null;
@@ -90,7 +91,8 @@ async function aporteDeNombre(tx: Tx, nombre: string | null) {
 /**
  * Registra una labor con sus productos, o la reemplaza si viene `laborId` (edición).
  * Los precios quedan guardados como snapshot. Si se pide, descuenta los productos del
- * stock del campo (al editar, los movimientos de la labor se rehacen).
+ * stock del productor dueño del campo (al editar, los movimientos de la labor se rehacen).
+ * Si el campo no tiene productor, la labor se guarda sin tocar el stock.
  */
 export async function guardarLabor(labor: DatosLabor, laborId?: number): Promise<Resultado> {
   await verificarSesion();
@@ -110,7 +112,11 @@ export async function guardarLabor(labor: DatosLabor, laborId?: number): Promise
 
   const guardada = await dbTx.transaction(async (tx) => {
     const cicloId = ciclo.id;
-    const [{ campoId }] = await tx.select({ campoId: lotes.campoId }).from(lotes).where(eq(lotes.id, labor.loteId));
+    const [{ productorId }] = await tx
+      .select({ productorId: campos.productorId })
+      .from(lotes)
+      .innerJoin(campos, eq(campos.id, lotes.campoId))
+      .where(eq(lotes.id, labor.loteId));
     const aporteId = await aporteDeNombre(tx, labor.aporte);
     const contratistaId = labor.modalidad === "contratista" ? await contratistaDeNombre(tx, labor.contratista) : null;
     const a = labor.aplicacion;
@@ -162,10 +168,10 @@ export async function guardarLabor(labor: DatosLabor, laborId?: number): Promise
           moneda: "USD" as const,
         })),
       );
-      if (labor.descontarStock) {
+      if (labor.descontarStock && productorId != null) {
         await tx.insert(movimientosStock).values(
           labor.insumos.map((i) => ({
-            campoId,
+            productorId,
             productoId: i.productoId,
             fecha: labor.fecha,
             tipo: "aplicacion" as const,

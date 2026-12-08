@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   aportes,
@@ -180,8 +180,8 @@ export type CampoPersonalizado = {
   tipo: "texto" | "numero" | "fecha";
 };
 export type Catalogo = { id: number; nombre: string };
-/** Existencia de un insumo en un campo (suma de movimientos). */
-export type Existencia = { campoId: number; productoId: number; cantidad: number };
+/** Existencia de un insumo de un productor (suma de movimientos). */
+export type Existencia = { productorId: number; productoId: number; cantidad: number };
 
 /** Un cultivo en un lote: en curso hasta que se cierra a mano después de la cosecha. */
 export type Ciclo = {
@@ -374,15 +374,16 @@ async function datosDeLaBase(alcance: Alcance): Promise<Datos> {
         ),
       )
       .orderBy(desc(gastos.fecha), desc(gastos.id)),
-    // El stock no depende de la campaña: es lo que hay hoy en cada campo.
+    // El stock no depende de la campaña: es lo que tiene hoy cada productor.
     db
       .select({
-        campoId: movimientosStock.campoId,
+        productorId: movimientosStock.productorId,
         productoId: movimientosStock.productoId,
         cantidad: sql<string>`sum(${movimientosStock.cantidad})`,
       })
       .from(movimientosStock)
-      .groupBy(movimientosStock.campoId, movimientosStock.productoId),
+      .where(isNotNull(movimientosStock.productorId))
+      .groupBy(movimientosStock.productorId, movimientosStock.productoId),
   ]);
 
   const precios = new Map(filasPrecios.map((p) => [p.productoId, Number(p.precio)]));
@@ -527,7 +528,7 @@ async function datosDeLaBase(alcance: Alcance): Promise<Datos> {
       descripcion: gasto.descripcion,
       importe: Number(gasto.importeUsd),
     })),
-    stock: filasStock.map((s) => ({ campoId: s.campoId, productoId: s.productoId, cantidad: Number(s.cantidad) })),
+    stock: filasStock.map((s) => ({ productorId: s.productorId!, productoId: s.productoId, cantidad: Number(s.cantidad) })),
   };
 }
 
@@ -561,14 +562,14 @@ export type Movimiento = {
   nota: string | null;
 };
 
-/** Últimos movimientos de stock de un campo, del más nuevo al más viejo. */
-export async function movimientosDeCampo(campoId: number, limite = 100): Promise<Movimiento[]> {
+/** Últimos movimientos de stock de un productor, del más nuevo al más viejo. */
+export async function movimientosDeProductor(productorId: number, limite = 100): Promise<Movimiento[]> {
   if (modoDemo()) return [];
   const filas = await db
     .select({ m: movimientosStock, proveedor: proveedores.nombre })
     .from(movimientosStock)
     .leftJoin(proveedores, eq(movimientosStock.proveedorId, proveedores.id))
-    .where(eq(movimientosStock.campoId, campoId))
+    .where(eq(movimientosStock.productorId, productorId))
     .orderBy(desc(movimientosStock.fecha), desc(movimientosStock.id))
     .limit(limite);
   return filas.map(({ m, proveedor }) => ({

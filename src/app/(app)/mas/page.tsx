@@ -21,7 +21,7 @@ const OPCIONES = [
   { href: "/recetas", texto: "Recetas", detalle: "Resumen de la receta oficial, en PDF", icono: FileText },
   { href: "/ordenes", texto: "Órdenes de trabajo", detalle: "Lo que se va a hacer, en PDF para el productor", icono: ClipboardList },
   { href: "/informes", texto: "Informes", detalle: "Costos, margen bruto y PDF para el productor", icono: ChartColumn },
-  { href: "/stock", texto: "Stock", detalle: "Insumos en cada campo", icono: Boxes },
+  { href: "/stock", texto: "Stock", detalle: "Insumos de cada productor", icono: Boxes },
   { href: "/gastos", texto: "Otros gastos", detalle: "Alquiler, flete, seguros…", icono: Receipt },
   { href: "/insumos", texto: "Insumos y precios", detalle: "Productos, unidades y precios", icono: FlaskConical },
   { href: "/labores", texto: "Labores y tarifas", detalle: "Tarifas en gasoil y tipo de cambio", icono: Tractor },

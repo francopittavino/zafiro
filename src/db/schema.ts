@@ -626,19 +626,20 @@ export const gastos = pgTable(
   ],
 );
 
-// ─── Stock por campo ────────────────────────────────────────────────────────
+// ─── Stock por productor ────────────────────────────────────────────────────────
 
 /**
- * Stock de insumos en cada campo = suma de los movimientos. Las aplicaciones se generan
- * solas al guardar una labor (cantidad negativa) y se borran con ella.
+ * Stock de insumos de cada productor = suma de los movimientos. Las aplicaciones se generan
+ * solas al guardar una labor en un campo del productor (cantidad negativa) y se borran con ella.
+ * Las labores en campos sin productor no descuentan stock.
  */
 export const movimientosStock = pgTable(
   "movimientos_stock",
   {
     id: id(),
-    campoId: integer()
+    productorId: integer()
       .notNull()
-      .references(() => campos.id),
+      .references(() => productores.id),
     productoId: integer()
       .notNull()
       .references(() => productos.id),
@@ -651,5 +652,5 @@ export const movimientosStock = pgTable(
     nota: text(),
     creadoEn: creadoEn(),
   },
-  (t) => [index().on(t.campoId, t.productoId), index().on(t.laborId)],
+  (t) => [index().on(t.productorId, t.productoId), index().on(t.laborId)],
 );

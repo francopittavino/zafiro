@@ -182,8 +182,10 @@ export function FormularioLabor({
   const costoInsumos = lineas.reduce((t, l) => t + (leerNumero(l.dosis) || 0) * (leerNumero(l.precio) || 0) * haNum, 0);
   const costoTrabajo =
     cobro === "hora" ? (leerNumero(horas) || 0) * (leerNumero(costoHora) || 0) : (leerNumero(costoHa) || 0) * haNum;
+  // El stock es del productor dueño del campo; si el campo no tiene productor, la labor no descuenta.
+  const productorDelLote = lote ? (campos.find((c) => c.id === lote.campoId)?.productorId ?? null) : null;
   const stockDe = (productoId: number) =>
-    lote ? (stock.find((s) => s.campoId === lote.campoId && s.productoId === productoId)?.cantidad ?? 0) : 0;
+    stock.find((s) => s.productorId === productorDelLote && s.productoId === productoId)?.cantidad ?? 0;
   const total = costoInsumos + costoTrabajo;
 
   function terminarAlta(tipo: Alta) {
@@ -688,7 +690,7 @@ export function FormularioLabor({
                     <span className="text-foreground block text-base font-bold tabular-nums">{usd2(totalLinea)}</span>
                   </p>
                 </div>
-                {lote && descontarStock && (
+                {productorDelLote != null && descontarStock && (
                   <StockLinea disponible={stockDe(p.id)} usa={(leerNumero(l.dosis) || 0) * haNum} unidad={p.unidad} />
                 )}
               </div>
@@ -720,17 +722,22 @@ export function FormularioLabor({
             </select>
           </label>
 
-          {lineas.length > 0 && (
-            <label className="flex items-center gap-2 px-1 text-sm">
-              <input
-                type="checkbox"
-                checked={descontarStock}
-                onChange={(e) => setDescontarStock(e.target.checked)}
-                className="size-5"
-              />
-              Descontar los productos del stock del campo
-            </label>
-          )}
+          {lineas.length > 0 &&
+            (lote && productorDelLote == null ? (
+              <p className="text-muted-foreground px-1 text-xs">
+                El campo de este lote no tiene productor: los productos no se descuentan del stock.
+              </p>
+            ) : (
+              <label className="flex items-center gap-2 px-1 text-sm">
+                <input
+                  type="checkbox"
+                  checked={descontarStock}
+                  onChange={(e) => setDescontarStock(e.target.checked)}
+                  className="size-5"
+                />
+                Descontar los productos del stock del productor
+              </label>
+            ))}
         </section>
 
         <footer className="bg-card fixed inset-x-0 bottom-0 z-30 flex flex-col gap-3 border-t px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:left-60 md:flex-row md:items-center md:justify-end md:gap-6 md:px-8">
@@ -821,7 +828,7 @@ function StockLinea({ disponible, usa, unidad }: { disponible: number; usa: numb
   const queda = disponible - usa;
   return (
     <p className={cn("text-xs", queda < 0 ? "text-destructive" : "text-muted-foreground")}>
-      Stock en el campo: {num(disponible)} {unidad}
+      Stock del productor: {num(disponible)} {unidad}
       {usa > 0 && ` · quedan ${num(queda)} ${unidad}`}
       {queda < 0 && " (no alcanza: queda en negativo)"}
     </p>
