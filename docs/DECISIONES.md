@@ -6,7 +6,7 @@
 ## 1. Contexto del proyecto
 
 - **Qué es:** sistema de gestión agronómica a medida para un cliente (ingeniero agrónomo / productor, Argentina).
-- **Estado:** implementado lo que pidió el cliente (2026-10-17) y los pedidos del dev del 2026-10-18 (campañas por cultivo con cierre, receta oficial en PDF, mapa en las altas, PDF de labor, inicio simple). Migraciones hasta la **0010 aplicadas**; producción andando y **el cliente ya usa la app** (desde 2026-10-19 pide cambios: coordenadas en grados, minutos y segundos, varios mapas por campo, órdenes de trabajo). **Trabajos de prueba borrados** (2026-10-18): la base tiene campos, lotes, insumos y catálogos, sin cultivos ni campañas; el ingeniero carga todo de cero.
+- **Estado:** implementado lo que pidió el cliente (2026-10-17) y los pedidos del dev del 2026-10-18 (campañas por cultivo con cierre, receta oficial en PDF, mapa en las altas, PDF de labor, inicio simple). Migraciones hasta la **0013 aplicadas**; producción andando y **el cliente ya usa la app** (desde 2026-10-19 pide cambios: coordenadas en grados, minutos y segundos, varios mapas por campo, órdenes de trabajo). **Trabajos de prueba borrados** (2026-10-18): la base tiene campos, lotes, insumos y catálogos, sin cultivos ni campañas; el ingeniero carga todo de cero.
 - **Lo que dijo el cliente en el audio:**
   - Ya tiene una "base de datos" (formato desconocido).
   - Trabaja varios campos en distintas localidades; los lotes los dibuja/descarga desde Google Earth (ubicación, lotes).
@@ -60,7 +60,8 @@
 ## 3. Modelo de dominio preliminar (a validar con el cliente)
 
 ```
-Productor (al que asesora) ─┬─ Campo (localidad, coordenadas, foto del mapa) ── Fotos · Stock (movimientos)
+Productor (al que asesora) ─┬─ Stock (movimientos con vencimiento; las recetas pendientes reservan)
+                   ├─ Campo (localidad, coordenadas, fotos/mapas) ── Fotos
                    │     └─ Lote (código, ha, tenencia, suelo, dibujo sobre la foto) ── Fotos
                    │           └─ Ciclo = cultivo en una campaña (en curso → cerrado a mano; uno solo en curso por lote;
                    │                 variedad, siembra; cosecha: rinde, pizarra, arrendamiento, gastos, flete)
@@ -162,7 +163,8 @@ Principios ya acordados como recomendación:
 | 2026-10-27 | **Informe de un solo lote** (filtro de lote o cierre de un cultivo): el PDF trae solo el mapa donde está marcado ese lote (resaltado) y la última foto del lote, sin la foto del campo. Los informes de campo o de productor siguen con todos los mapas de sus campos | Error que reportó el cliente: el informe de un lote traía los mapas de todos los lotes del campo |
 | 2026-10-27 | Se borra la columna `campos.foto_mapa_id` (migración **0010 aplicada**): ningún código la usaba desde los varios mapas por campo | Limpieza pedida por el dev |
 | 2026-10-27 | **No se cambia el PIN** por uno más largo | Decisión del dev |
-| 2026-12-08 | **Ping diario a la base** (`/api/ping`, protegido con `CRON_SECRET`, cargado en `.env.local`, Vercel Production y secrets de GitHub): lo llaman el **cron de Vercel** (`vercel.json`, 08:00 ART) para que Supabase Free no pause el proyecto, y un **workflow de GitHub** (`.github/workflows/ping.yml`, 18:00 ART) que falla si la base no responde → **GitHub manda un mail** al dev | Supabase pausó el proyecto por inactividad y el cliente reportó el sistema caído |
+| 2026-11-17 | Informe por cultivo: los mapas del PDF dibujan solo los lotes del informe (`a1e4af1`) | Entrada reconstruida: la sesión no escribió bitácora |
+| 2026-12-08 | **Ping diario a la base** (`/api/ping`, protegido con `CRON_SECRET`, cargado en `.env.local`, Vercel Production y secrets de GitHub): lo llama el **cron de Vercel** (`vercel.json`, 08:00 ART) para que Supabase Free no pause el proyecto. Aviso por mail: un **workflow de GitHub** (`.github/workflows/ping.yml`, 18:00 ART) que falla si la base no responde → GitHub manda un mail al dev (**sin subir todavía**: el token de `gh` no tiene el scope `workflow`) | Supabase pausó el proyecto por inactividad y el cliente reportó el sistema caído |
 | 2026-12-08 | **Stock por productor** (antes por campo): `movimientos_stock.productor_id` (migraciones **0011** y **0012**, se borró `campo_id`). La labor descuenta del productor dueño del campo; **si el campo no tiene productor, no se descuenta** (el formulario lo avisa). Las órdenes de trabajo no descuentan: descuenta la labor | Pedido del cliente |
 | 2026-12-08 | **Vencimiento del stock**: cada ingreso lleva fecha de vencimiento opcional (`movimientos_stock.vencimiento`, migración **0013**). Las salidas no dicen de qué partida salen: se descuenta **primero lo que vence antes** (`src/lib/stock.ts`). Pantalla **Por vencer** (`/stock/vencimientos`) agrupada por mes, con lo ya vencido primero, filtrable por productor | Pedido del cliente: ver qué se vence en cada mes |
 | 2026-12-08 | **Las recetas reservan stock**: cada receta en borrador o emitida sin labor registrada reserva dosis × ha (la superficie de la receta o la del lote) del productor del campo. En Stock: existencia, reservado y disponible, y la lista de reservas por receta; al armar la receta se ve el disponible. Al registrar la labor con esa receta la reserva se libera y la labor descuenta (no descuenta dos veces) | Pedido del cliente: "tengo tantos litros de esta reserva" |
@@ -183,6 +185,10 @@ Principios ya acordados como recomendación:
 - ¿Uso offline en el campo? (respondió "ambas" para PC y celular; no aclaró si hay señal).
 
 ### Técnicas (pendientes)
+- **Subir el workflow del aviso por mail** (`.github/workflows/ping.yml`, sin commitear): falta `gh auth refresh -h github.com -s workflow` en una terminal propia.
+- **Sin backups**: Supabase Free no hace backups automáticos y ya se pausó una vez. Evaluar Supabase Pro (~25 USD/mes) o un respaldo propio periódico. Vercel Hobby es solo para uso no comercial.
+- Al pasar a reservas por receta quedaron **9 recetas emitidas sin labor** (N° 1, 4–10, 13) reservando stock: si ya se aplicaron, marcarlas "aplicada" o vincularlas a su labor.
+- Las órdenes de trabajo no descuentan ni reservan stock (solo la labor descuenta y la receta reserva).
 - Los campos y lotes existentes **no tienen coordenadas**: al editarlos las pide (ahora son obligatorias).
 - El historial de labores y la ficha del lote muestran solo el cultivo en curso; lo cerrado se ve en el informe de cierre. Evaluar un filtro por campaña en el historial si hace falta.
 - La base es **una sola para local y producción**: lo que se cargue en local queda en serio. Evaluar un proyecto/branch de Supabase aparte para desarrollo antes de entregar.
@@ -301,3 +307,21 @@ Principios ya acordados como recomendación:
 - El dev confirmó que lo nuevo anda bien en el celular, que el ingeniero ya arrancó solo y que no hace falta preguntarle nada más al cliente por ahora. No se cambia el PIN.
 
 **Próximos pasos:** ninguno pendiente; se sigue con lo que pida el cliente.
+
+### 2026-11-17
+- Entrada reconstruida el 2026-12-08: informe por cultivo, los mapas del PDF dibujan solo los lotes del informe (`a1e4af1`).
+
+### 2026-12-08
+- **El cliente reportó el sistema caído**: Supabase Free había **pausado el proyecto** por inactividad (el pooler daba "tenant/user not found" y el dominio no resolvía). El dev lo restauró; datos intactos (15 campos, 119 labores).
+- **Ping diario** (`/api/ping` + cron de Vercel) para que no se vuelva a pausar; `CRON_SECRET` en `.env.local`, Vercel y GitHub. Probado en producción (200). El workflow de GitHub para el aviso por mail quedó **sin subir** (falta el scope `workflow`; el `gh auth refresh` venció).
+- **Stock por productor** en vez de por campo (migraciones 0011 y 0012): los 35 movimientos pasaron a su productor; las labores en campos sin productor no descuentan.
+- **Vencimiento del stock** (migración 0013) y pantalla **Por vencer** por mes; se descuenta primero lo que vence antes.
+- **Las recetas reservan stock** hasta que se registra la labor; Stock muestra existencia, reservado y disponible, y la receta el disponible del productor.
+- No se probó nada de stock en pantalla (requiere PIN): compila, lint y build sin errores; las migraciones se verificaron en la base.
+- Commits: `495f192`, `8d7dad1`, `62ad85a`.
+
+**Próximos pasos:**
+1. `gh auth refresh -h github.com -s workflow` en una terminal propia → subir `.github/workflows/ping.yml` y dispararlo a mano para probar el aviso.
+2. Probar en el celular: ingreso con vencimiento, Por vencer, Stock por productor, receta con disponible y labor con receta (libera la reserva).
+3. Revisar con el ingeniero las 9 recetas emitidas sin labor que reservan stock.
+4. Decidir backups / plan pago de Supabase y Vercel ahora que el cliente usa la app en serio.
