@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Encabezado } from "@/components/app/encabezado";
 import { movimientosDeProductor, obtenerDatos } from "@/lib/datos";
-import { NOMBRE_CATEGORIA, fechaCorta, hoyIso, num, usd } from "@/lib/formato";
-import { partidasEnStock, reservasDeRecetas } from "@/lib/stock";
+import { NOMBRE_CATEGORIA, fechaCorta, hoyIso, num, usd, usd2 } from "@/lib/formato";
+import { partidasEnStock, preciosDeStock, reservasDeRecetas } from "@/lib/stock";
 import { cn } from "@/lib/utils";
 import { BotonesStock, FilaMovimiento } from "./formularios";
 
@@ -28,6 +28,7 @@ export default async function Stock({ searchParams }: PageProps<"/stock">) {
   const partidas = todasLasPartidas.filter((p) => p.productorId === productor?.id);
   const reservas = todasLasReservas.filter((r) => r.productorId === productor?.id);
   const hoy = hoyIso();
+  const preciosPagados = preciosDeStock(partidas);
 
   // Insumos con stock o con reservas (lo reservado puede no estar cargado todavía).
   const ids = new Set([
@@ -48,12 +49,17 @@ export default async function Stock({ searchParams }: PageProps<"/stock">) {
         reservado,
         disponible: cantidad - reservado,
         proximoVencimiento: vencimientos[0] ?? null,
+        precioPagado: preciosPagados[`${productor?.id}-${productoId}`] ?? null,
         producto: datos.productos.find((p) => p.id === productoId),
       };
     })
     .filter((s) => s.producto)
     .sort((a, b) => a.producto!.nombre.localeCompare(b.producto!.nombre));
-  const valor = existencias.reduce((t, s) => t + Math.max(s.cantidad, 0) * s.producto!.precio, 0);
+  // Valor del stock: cada partida a su precio pagado (o al de la lista si no se cargó).
+  const valor = partidas.reduce(
+    (t, p) => t + p.cantidad * (p.precio ?? datos.productos.find((x) => x.id === p.productoId)?.precio ?? 0),
+    0,
+  );
 
   // Reservas agrupadas por receta.
   const recetasConReserva = [...new Set(reservas.map((r) => r.recetaId))].map((id) => {
@@ -86,9 +92,14 @@ export default async function Stock({ searchParams }: PageProps<"/stock">) {
             </Link>
           ))}
         </nav>
-        <Link href="/stock/vencimientos" className="text-zafiro -mt-1 text-sm font-bold">
-          Ver qué se vence en cada mes →
-        </Link>
+        <div className="-mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm font-bold">
+          <Link href="/stock/vencimientos" className="text-zafiro">
+            Qué se vence en cada mes →
+          </Link>
+          <Link href={productor ? `/deudas?productor=${productor.id}` : "/deudas"} className="text-zafiro">
+            Deudas con proveedores →
+          </Link>
+        </div>
         {productor && (
           <p className="text-muted-foreground -mt-2 text-xs">
             {campos.length
@@ -114,6 +125,7 @@ export default async function Stock({ searchParams }: PageProps<"/stock">) {
                       <span className="block font-bold">{s.producto!.nombre}</span>
                       <span className="text-muted-foreground block text-xs">
                         {NOMBRE_CATEGORIA[s.producto!.categoria]}
+                        {s.precioPagado != null && ` · pagado USD ${usd2(s.precioPagado)}/${s.producto!.unidad}`}
                         {s.proximoVencimiento && (
                           <span className={cn(s.proximoVencimiento < hoy && "text-destructive font-bold")}>
                             {" · "}

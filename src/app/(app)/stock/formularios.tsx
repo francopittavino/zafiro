@@ -1,11 +1,11 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import type { Catalogo, Movimiento, Producto, Productor } from "@/lib/datos";
 import { BotonAlta, Pie, entrada, etiqueta, useEnvio } from "@/components/app/altas";
-import { NOMBRE_CATEGORIA, fechaCorta, hoyIso, leerNumero, num } from "@/lib/formato";
+import { NOMBRE_CATEGORIA, fechaCorta, hoyIso, leerNumero, num, usd2 } from "@/lib/formato";
 import { eliminarMovimiento, registrarMovimiento } from "./acciones";
 
 function FormMovimiento({
@@ -26,6 +26,10 @@ function FormMovimiento({
   alGuardar: (id?: number) => void;
 }) {
   const { error, setError, guardando, enviar } = useEnvio(alGuardar);
+  const [cantidadTexto, setCantidadTexto] = useState("");
+  const [precioTexto, setPrecioTexto] = useState("");
+  const [aPagar, setAPagar] = useState(false);
+  const totalCompra = (leerNumero(cantidadTexto) || 0) * (leerNumero(precioTexto) || 0);
   return (
     <form
       onSubmit={(e) => {
@@ -34,6 +38,8 @@ function FormMovimiento({
         const cantidad = leerNumero(String(f.get("cantidad")));
         if (Number.isNaN(cantidad)) return setError("Escribí una cantidad válida.");
         const proveedor = String(f.get("proveedorId") ?? "");
+        const precio = precioTexto.trim() ? leerNumero(precioTexto) : null;
+        if (precio !== null && Number.isNaN(precio)) return setError("Escribí un precio válido.");
         enviar(() =>
           registrarMovimiento({
             tipo,
@@ -43,6 +49,8 @@ function FormMovimiento({
             cantidad,
             proveedorId: proveedor ? Number(proveedor) : null,
             vencimiento: String(f.get("vencimiento") ?? "") || null,
+            precio,
+            fechaPago: aPagar ? String(f.get("fechaPago") ?? "") || null : null,
             nota: String(f.get("nota") ?? ""),
           }),
         );
@@ -86,7 +94,15 @@ function FormMovimiento({
       <div className="grid grid-cols-2 gap-3">
         <label className={etiqueta}>
           {tipo === "ingreso" ? "Cantidad que entra *" : "Cantidad real contada *"}
-          <input name="cantidad" className={entrada} inputMode="decimal" required autoFocus />
+          <input
+            name="cantidad"
+            className={entrada}
+            inputMode="decimal"
+            required
+            autoFocus
+            value={cantidadTexto}
+            onChange={(e) => setCantidadTexto(e.target.value)}
+          />
         </label>
         <label className={etiqueta}>
           Fecha *
@@ -100,9 +116,39 @@ function FormMovimiento({
         </label>
       )}
       {tipo === "ingreso" && (
+        <div className="grid grid-cols-2 gap-3">
+          <label className={etiqueta}>
+            Precio pagado (USD por unidad)
+            <input
+              name="precio"
+              className={entrada}
+              inputMode="decimal"
+              value={precioTexto}
+              onChange={(e) => setPrecioTexto(e.target.value)}
+            />
+          </label>
+          <label className={etiqueta}>
+            Pago
+            <select className={entrada} value={aPagar ? "despues" : "contado"} onChange={(e) => setAPagar(e.target.value === "despues")}>
+              <option value="contado">Contado</option>
+              <option value="despues">Se paga después</option>
+            </select>
+          </label>
+        </div>
+      )}
+      {tipo === "ingreso" && totalCompra > 0 && (
+        <p className="text-muted-foreground -mt-1 text-xs">Total de la compra: USD {usd2(totalCompra)}</p>
+      )}
+      {tipo === "ingreso" && aPagar && (
         <label className={etiqueta}>
-          Proveedor
-          <select name="proveedorId" className={entrada} defaultValue="">
+          Se paga el *
+          <input name="fechaPago" type="date" className={entrada} required />
+        </label>
+      )}
+      {tipo === "ingreso" && (
+        <label className={etiqueta}>
+          Proveedor{aPagar && " *"}
+          <select name="proveedorId" className={entrada} defaultValue="" required={aPagar}>
             <option value="">Sin dato</option>
             {proveedores.map((p) => (
               <option key={p.id} value={p.id}>
@@ -155,6 +201,8 @@ export function FilaMovimiento({ movimiento, producto }: { movimiento: Movimient
         <span className="block truncate font-bold">{producto?.nombre ?? "Insumo"}</span>
         <span className="text-muted-foreground block truncate text-xs">
           {TEXTO_TIPO[movimiento.tipo]}
+          {movimiento.precio != null && ` · USD ${usd2(movimiento.precio)}/${producto?.unidad ?? "u"}`}
+          {movimiento.fechaPago && ` · se paga el ${fechaCorta(movimiento.fechaPago)}`}
           {movimiento.vencimiento && ` · vence ${fechaCorta(movimiento.vencimiento)}`}
           {movimiento.proveedor && ` · ${movimiento.proveedor}`}
           {movimiento.nota && ` · ${movimiento.nota}`}

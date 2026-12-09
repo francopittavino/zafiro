@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Encabezado } from "@/components/app/encabezado";
 import { obtenerDatos } from "@/lib/datos";
-import { fechaCorta, hoyIso, mesAnio, num, usd } from "@/lib/formato";
+import { fechaCorta, hoyIso, mesAnio, num, usd, usd2 } from "@/lib/formato";
 import { partidasEnStock, reservasDeRecetas } from "@/lib/stock";
 import { cn } from "@/lib/utils";
 
@@ -79,7 +79,7 @@ export default async function Vencimientos({ searchParams }: PageProps<"/stock/v
           </p>
         ) : (
           grupos.map((g) => {
-            const valor = g.filas.reduce((t, p) => t + p.cantidad * p.producto!.precio, 0);
+            const valor = g.filas.reduce((t, p) => t + p.cantidad * (p.precio ?? p.producto!.precio), 0);
             return (
               <section key={g.titulo}>
                 <h2 className={cn("mb-2 font-bold first-letter:uppercase", g.vencido && "text-destructive")}>
@@ -94,6 +94,7 @@ export default async function Vencimientos({ searchParams }: PageProps<"/stock/v
                         <span className="text-muted-foreground block text-xs">
                           {!productor && p.productor && `${p.productor.nombre} · `}
                           {g.vencido ? "venció" : "vence"} {fechaCorta(p.vencimiento!)}
+                          {p.precio != null && ` · pagado USD ${usd2(p.precio)}/${p.producto!.unidad}`}
                           {p.reservado > 0 && ` · hay ${num(p.reservado)} ${p.producto!.unidad} reservados para recetas`}
                         </span>
                       </span>

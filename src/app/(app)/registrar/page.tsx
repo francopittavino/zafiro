@@ -5,6 +5,7 @@ import { tarifaUsdHa } from "@/lib/calculos";
 import { mapasDeCampos } from "@/lib/fotos";
 import { listarRecetas } from "@/lib/recetas";
 import { ordenPorId } from "@/lib/ordenes";
+import { partidasEnStock, preciosDeStock } from "@/lib/stock";
 import { FormularioLabor, type ValoresIniciales } from "./formulario-labor";
 
 /**
@@ -16,7 +17,11 @@ import { FormularioLabor, type ValoresIniciales } from "./formulario-labor";
 export default async function Registrar({ searchParams }: PageProps<"/registrar">) {
   const { lote, labor: editar, duplicar, orden: deOrden } = await searchParams;
   const datos = await obtenerDatos();
-  const [mapas, recetas] = await Promise.all([mapasDeCampos(datos.campos.map((c) => c.id)), listarRecetas()]);
+  const [mapas, recetas, partidas] = await Promise.all([
+    mapasDeCampos(datos.campos.map((c) => c.id)),
+    listarRecetas(),
+    partidasEnStock(),
+  ]);
 
   const idOrigen = Number(typeof editar === "string" ? editar : typeof duplicar === "string" ? duplicar : NaN);
   const modo = typeof editar === "string" ? "editar" : typeof duplicar === "string" ? "duplicar" : "nueva";
@@ -93,6 +98,7 @@ export default async function Registrar({ searchParams }: PageProps<"/registrar"
         contratistas={(datos.contratistas ?? []).map((c) => c.nombre)}
         personalizados={datos.camposPersonalizados ?? []}
         stock={datos.stock ?? []}
+        preciosStock={preciosDeStock(partidas)}
         mapas={Object.fromEntries(mapas.map((m) => [m.id, m]))}
         recetas={recetas
           .filter((r) => r.estado !== "anulada")

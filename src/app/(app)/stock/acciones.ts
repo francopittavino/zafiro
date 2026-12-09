@@ -20,6 +20,10 @@ export type DatosMovimiento = {
   cantidad: number;
   /** Vencimiento de la partida (solo ingresos, opcional). */
   vencimiento?: string | null;
+  /** Precio pagado por unidad en USD (solo ingresos, opcional). */
+  precio?: number | null;
+  /** Compra a pagar: fecha en que hay que pagarla (null = contado). Pide proveedor y precio. */
+  fechaPago?: string | null;
   proveedorId?: number | null;
   nota?: string;
 };
@@ -34,6 +38,12 @@ export async function registrarMovimiento(datos: DatosMovimiento): Promise<Resul
     return { ok: false, error: datos.tipo === "ingreso" ? "La cantidad tiene que ser mayor a 0." : "La cantidad no es válida." };
   if (datos.proveedorId != null && !Number.isInteger(datos.proveedorId)) return { ok: false, error: "Proveedor inválido." };
   if (datos.vencimiento && !fechaValida(datos.vencimiento)) return { ok: false, error: "La fecha de vencimiento no es válida." };
+  if (datos.precio != null && !(numero(datos.precio) && datos.precio >= 0)) return { ok: false, error: "El precio no es válido." };
+  if (datos.fechaPago) {
+    if (!fechaValida(datos.fechaPago)) return { ok: false, error: "La fecha de pago no es válida." };
+    if (datos.proveedorId == null) return { ok: false, error: "Si se paga después, elegí el proveedor." };
+    if (datos.precio == null) return { ok: false, error: "Si se paga después, cargá el precio pagado." };
+  }
   if (modoDemo()) return { ok: true, demo: true };
 
   let cantidad = datos.cantidad;
@@ -56,6 +66,8 @@ export async function registrarMovimiento(datos: DatosMovimiento): Promise<Resul
       cantidad: String(cantidad),
       proveedorId: datos.tipo === "ingreso" ? (datos.proveedorId ?? null) : null,
       vencimiento: datos.tipo === "ingreso" ? datos.vencimiento || null : null,
+      precioUnitario: datos.tipo === "ingreso" && datos.precio != null ? String(datos.precio) : null,
+      fechaPago: datos.tipo === "ingreso" ? datos.fechaPago || null : null,
       nota: datos.nota?.trim() || null,
     })
     .returning({ id: movimientosStock.id });

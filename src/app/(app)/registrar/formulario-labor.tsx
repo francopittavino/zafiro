@@ -87,6 +87,7 @@ export function FormularioLabor({
   contratistas,
   personalizados,
   stock,
+  preciosStock,
   mapas,
   recetas,
   inicial,
@@ -101,6 +102,8 @@ export function FormularioLabor({
   contratistas: string[];
   personalizados: CampoPersonalizado[];
   stock: Existencia[];
+  /** Precio pagado de la partida que se descuenta primero: `"productorId-productoId" → USD`. */
+  preciosStock: Record<string, number>;
   /** Mapas de los campos por id de foto (los manchones van sobre el mapa del lote). */
   mapas: Record<number, FotoMapa>;
   recetas: RecetaOpcion[];
@@ -184,6 +187,9 @@ export function FormularioLabor({
     cobro === "hora" ? (leerNumero(horas) || 0) * (leerNumero(costoHora) || 0) : (leerNumero(costoHa) || 0) * haNum;
   // El stock es del productor dueño del campo; si el campo no tiene productor, la labor no descuenta.
   const productorDelLote = lote ? (campos.find((c) => c.id === lote.campoId)?.productorId ?? null) : null;
+  // Precio propuesto: el pagado por el stock del productor; si no hay, el de la lista.
+  const precioPropuesto = (producto: Producto) =>
+    preciosStock[`${productorDelLote}-${producto.id}`] ?? producto.precio;
   const stockDe = (productoId: number) =>
     stock.find((s) => s.productorId === productorDelLote && s.productoId === productoId)?.cantidad ?? 0;
   const total = costoInsumos + costoTrabajo;
@@ -214,13 +220,13 @@ export function FormularioLabor({
   function elegirReceta(id: string) {
     setRecetaId(id);
     const receta = recetas.find((r) => String(r.id) === id);
-    // Si todavía no hay productos, se cargan los de la receta (con el precio de lista).
+    // Si todavía no hay productos, se cargan los de la receta (con el precio del stock o el de lista).
     if (!receta || lineas.length) return;
     setLineas(
       receta.items.flatMap((i, n) => {
         const producto = productos.find((p) => p.id === i.productoId);
         return producto
-          ? [{ clave: Date.now() + n, productoId: producto.id, dosis: numeroEditable(i.dosis), precio: numeroEditable(producto.precio) }]
+          ? [{ clave: Date.now() + n, productoId: producto.id, dosis: numeroEditable(i.dosis), precio: numeroEditable(precioPropuesto(producto)) }]
           : [];
       }),
     );
@@ -233,7 +239,7 @@ export function FormularioLabor({
     const clave = Date.now();
     setLineas((previas) => [
       ...previas,
-      { clave, productoId: producto.id, dosis: "", precio: numeroEditable(producto.precio) },
+      { clave, productoId: producto.id, dosis: "", precio: numeroEditable(precioPropuesto(producto)) },
     ]);
     setRecienAgregada(clave);
     setAgregar("");

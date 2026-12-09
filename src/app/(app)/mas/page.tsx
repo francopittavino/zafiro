@@ -12,6 +12,7 @@ import {
   Settings,
   Tractor,
   Users,
+  Wallet,
 } from "lucide-react";
 import { Encabezado } from "@/components/app/encabezado";
 import { salir } from "../../acceso";
@@ -22,6 +23,7 @@ const OPCIONES = [
   { href: "/ordenes", texto: "Órdenes de trabajo", detalle: "Lo que se va a hacer, en PDF para el productor", icono: ClipboardList },
   { href: "/informes", texto: "Informes", detalle: "Costos, margen bruto y PDF para el productor", icono: ChartColumn },
   { href: "/stock", texto: "Stock", detalle: "Insumos de cada productor", icono: Boxes },
+  { href: "/deudas", texto: "Deudas con proveedores", detalle: "Compras a pagar y pagos de cada productor", icono: Wallet },
   { href: "/gastos", texto: "Otros gastos", detalle: "Alquiler, flete, seguros…", icono: Receipt },
   { href: "/insumos", texto: "Insumos y precios", detalle: "Productos, unidades y precios", icono: FlaskConical },
   { href: "/labores", texto: "Labores y tarifas", detalle: "Tarifas en gasoil y tipo de cambio", icono: Tractor },

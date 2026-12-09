@@ -652,10 +652,41 @@ export const movimientosStock = pgTable(
      * se descuentan primero de la que vence antes (ver `src/lib/stock.ts`).
      */
     vencimiento: date(),
+    /** Precio pagado por unidad en USD (solo ingresos, opcional). */
+    precioUnitario: numeric({ precision: 14, scale: 4 }),
+    /**
+     * Compra a pagar: fecha en que hay que pagarla (null = contado o sin dato). Suma a la deuda
+     * del productor con el proveedor (ver `pagosProveedor`).
+     */
+    fechaPago: date(),
     laborId: integer().references(() => labores.id, { onDelete: "cascade" }),
     proveedorId: integer().references(() => proveedores.id),
     nota: text(),
     creadoEn: creadoEn(),
   },
   (t) => [index().on(t.productorId, t.productoId), index().on(t.laborId)],
+);
+
+/**
+ * Pagos del productor a un proveedor. Deuda con el proveedor = compras a pagar (ingresos de stock
+ * con fecha de pago: cantidad × precio) − pagos. Los pagos no se asignan a una compra: cancelan
+ * primero lo que vence antes (ver `src/lib/deudas.ts`).
+ */
+export const pagosProveedor = pgTable(
+  "pagos_proveedor",
+  {
+    id: id(),
+    productorId: integer()
+      .notNull()
+      .references(() => productores.id),
+    proveedorId: integer()
+      .notNull()
+      .references(() => proveedores.id),
+    fecha: date().notNull(),
+    /** USD. */
+    monto: numeric({ precision: 14, scale: 2 }).notNull(),
+    nota: text(),
+    creadoEn: creadoEn(),
+  },
+  (t) => [index().on(t.productorId, t.proveedorId)],
 );

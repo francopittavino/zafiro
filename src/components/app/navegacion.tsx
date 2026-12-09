@@ -19,6 +19,7 @@ import {
   Settings,
   Tractor,
   Users,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,7 @@ const RUTAS_DE_MAS = [
   "/recetas",
   "/ordenes",
   "/stock",
+  "/deudas",
   "/gastos",
   "/insumos",
   "/labores",
@@ -47,6 +49,7 @@ const SECCIONES_PC = [
   { href: "/recetas", texto: "Recetas", icono: FileText },
   { href: "/ordenes", texto: "Órdenes de trabajo", icono: ClipboardList },
   { href: "/stock", texto: "Stock", icono: Boxes },
+  { href: "/deudas", texto: "Deudas con proveedores", icono: Wallet },
   { href: "/gastos", texto: "Otros gastos", icono: Receipt },
   { href: "/insumos", texto: "Insumos y precios", icono: FlaskConical },
   { href: "/labores", texto: "Labores y tarifas", icono: Tractor },

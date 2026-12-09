@@ -558,6 +558,10 @@ export type Movimiento = {
   tipo: "ingreso" | "aplicacion" | "ajuste";
   cantidad: number;
   vencimiento: string | null;
+  /** Precio pagado por unidad (USD), solo ingresos. */
+  precio: number | null;
+  /** Fecha en que hay que pagar la compra (null = contado o sin dato). */
+  fechaPago: string | null;
   laborId: number | null;
   proveedor: string | null;
   nota: string | null;
@@ -580,6 +584,8 @@ export async function movimientosDeProductor(productorId: number, limite = 100):
     tipo: m.tipo,
     cantidad: Number(m.cantidad),
     vencimiento: m.vencimiento,
+    precio: m.precioUnitario === null ? null : Number(m.precioUnitario),
+    fechaPago: m.fechaPago,
     laborId: m.laborId,
     proveedor,
     nota: m.nota,

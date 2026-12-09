@@ -11,6 +11,9 @@ export type Partida = {
   /** null: la partida no tiene vencimiento cargado. */
   vencimiento: string | null;
   cantidad: number;
+  /** Precio pagado por unidad (USD); null si no se cargó. */
+  precio: number | null;
+  fecha: string;
 };
 
 /** Productos que una receta reserva del stock del productor (dosis × ha). */
@@ -40,6 +43,7 @@ export async function partidasEnStock(): Promise<Partida[]> {
       cantidad: movimientosStock.cantidad,
       vencimiento: movimientosStock.vencimiento,
       fecha: movimientosStock.fecha,
+      precio: movimientosStock.precioUnitario,
     })
     .from(movimientosStock);
 
@@ -61,7 +65,14 @@ export async function partidasEnStock(): Promise<Partida[]> {
       if (queda <= EPSILON) break;
       const cantidad = Math.min(Number(e.cantidad), queda);
       queda -= cantidad;
-      partidas.push({ productorId: e.productorId, productoId: e.productoId, vencimiento: e.vencimiento, cantidad });
+      partidas.push({
+        productorId: e.productorId,
+        productoId: e.productoId,
+        vencimiento: e.vencimiento,
+        cantidad,
+        precio: e.precio === null ? null : Number(e.precio),
+        fecha: e.fecha,
+      });
     }
   }
   return partidas;
@@ -69,6 +80,19 @@ export async function partidasEnStock(): Promise<Partida[]> {
 
 /** Orden de consumo: vencimiento (sin vencimiento al final) y, a igual vencimiento, la más vieja primero. */
 const clave = (f: { vencimiento: string | null; fecha: string }) => `${f.vencimiento ?? "9999-12-31"} ${f.fecha}`;
+
+/**
+ * Precio pagado de la partida que se descuenta primero (con precio cargado), para proponerlo
+ * en la labor. Por productor e insumo: `"productorId-productoId" → precio`.
+ */
+export function preciosDeStock(partidas: Partida[]): Record<string, number> {
+  const precios: Record<string, number> = {};
+  for (const p of [...partidas].sort((a, b) => clave(a).localeCompare(clave(b)))) {
+    const k = `${p.productorId}-${p.productoId}`;
+    if (p.precio !== null && !(k in precios)) precios[k] = p.precio;
+  }
+  return precios;
+}
 
 /**
  * Reservas de las recetas en borrador o emitidas que todavía no tienen una labor registrada:
