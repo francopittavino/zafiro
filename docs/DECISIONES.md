@@ -6,7 +6,7 @@
 ## 1. Contexto del proyecto
 
 - **Qué es:** sistema de gestión agronómica a medida para un cliente (ingeniero agrónomo / productor, Argentina).
-- **Estado:** implementado lo que pidió el cliente (2026-10-17) y los pedidos del dev del 2026-10-18 (campañas por cultivo con cierre, receta oficial en PDF, mapa en las altas, PDF de labor, inicio simple). Migraciones hasta la **0013 aplicadas**; producción andando y **el cliente ya usa la app** (desde 2026-10-19 pide cambios: coordenadas en grados, minutos y segundos, varios mapas por campo, órdenes de trabajo). **Trabajos de prueba borrados** (2026-10-18): la base tiene campos, lotes, insumos y catálogos, sin cultivos ni campañas; el ingeniero carga todo de cero.
+- **Estado:** implementado lo que pidió el cliente (2026-10-17) y los pedidos del dev del 2026-10-18 (campañas por cultivo con cierre, receta oficial en PDF, mapa en las altas, PDF de labor, inicio simple). Migraciones hasta la **0014 aplicadas**; producción andando y **el cliente ya usa la app** (desde 2026-10-19 pide cambios: coordenadas en grados, minutos y segundos, varios mapas por campo, órdenes de trabajo). **Trabajos de prueba borrados** (2026-10-18): la base tiene campos, lotes, insumos y catálogos, sin cultivos ni campañas; el ingeniero carga todo de cero.
 - **Lo que dijo el cliente en el audio:**
   - Ya tiene una "base de datos" (formato desconocido).
   - Trabaja varios campos en distintas localidades; los lotes los dibuja/descarga desde Google Earth (ubicación, lotes).
@@ -60,7 +60,8 @@
 ## 3. Modelo de dominio preliminar (a validar con el cliente)
 
 ```
-Productor (al que asesora) ─┬─ Stock (movimientos con vencimiento; las recetas pendientes reservan)
+Productor (al que asesora) ─┬─ Stock (movimientos con vencimiento y precio pagado; las recetas pendientes reservan)
+                   ├─ Deuda con cada proveedor (compras a pagar del stock − pagos)
                    ├─ Campo (localidad, coordenadas, fotos/mapas) ── Fotos
                    │     └─ Lote (código, ha, tenencia, suelo, dibujo sobre la foto) ── Fotos
                    │           └─ Ciclo = cultivo en una campaña (en curso → cerrado a mano; uno solo en curso por lote;
@@ -167,6 +168,8 @@ Principios ya acordados como recomendación:
 | 2026-12-08 | **Ping diario a la base** (`/api/ping`, protegido con `CRON_SECRET`, cargado en `.env.local`, Vercel Production y secrets de GitHub): lo llama el **cron de Vercel** (`vercel.json`, 08:00 ART) para que Supabase Free no pause el proyecto. Aviso por mail: un **workflow de GitHub** (`.github/workflows/ping.yml`, 18:00 ART) que falla si la base no responde → GitHub manda un mail al dev (**sin subir todavía**: el token de `gh` no tiene el scope `workflow`) | Supabase pausó el proyecto por inactividad y el cliente reportó el sistema caído |
 | 2026-12-08 | **Stock por productor** (antes por campo): `movimientos_stock.productor_id` (migraciones **0011** y **0012**, se borró `campo_id`). La labor descuenta del productor dueño del campo; **si el campo no tiene productor, no se descuenta** (el formulario lo avisa). Las órdenes de trabajo no descuentan: descuenta la labor | Pedido del cliente |
 | 2026-12-08 | **Vencimiento del stock**: cada ingreso lleva fecha de vencimiento opcional (`movimientos_stock.vencimiento`, migración **0013**). Las salidas no dicen de qué partida salen: se descuenta **primero lo que vence antes** (`src/lib/stock.ts`). Pantalla **Por vencer** (`/stock/vencimientos`) agrupada por mes, con lo ya vencido primero, filtrable por productor | Pedido del cliente: ver qué se vence en cada mes |
+| 2026-12-08 | **Precio pagado y deudas con proveedores**: cada ingreso de stock guarda el precio pagado (USD/unidad) y la forma de pago, contado o **"se paga el [fecha]"** (con proveedor y precio obligatorios; `movimientos_stock.precio_unitario` y `fecha_pago`, migración **0014**). La deuda es **del productor con cada proveedor** = compras a pagar − **pagos sueltos** (tabla `pagos_proveedor`); los pagos cancelan primero lo que vence antes (`src/lib/deudas.ts`). Pantalla **Deudas con proveedores** (`/deudas`): saldo por proveedor, qué hay que pagar en cada mes (lo vencido primero) y pagos | Pedido del cliente: saber cuánto se le debe a un proveedor que entregó insumos y se paga el año que viene |
+| 2026-12-08 | La labor **propone el precio pagado** del stock del productor (la partida que se descuenta primero; si no hay, el de lista; editable). No se recalculan labores ya cargadas. El valor del stock usa el precio pagado de cada partida | Elegido por el dev (se descartó recalcular las labores al cargar el ingreso) |
 | 2026-12-08 | **Las recetas reservan stock**: cada receta en borrador o emitida sin labor registrada reserva dosis × ha (la superficie de la receta o la del lote) del productor del campo. En Stock: existencia, reservado y disponible, y la lista de reservas por receta; al armar la receta se ve el disponible. Al registrar la labor con esa receta la reserva se libera y la labor descuenta (no descuenta dos veces) | Pedido del cliente: "tengo tantos litros de esta reserva" |
 
 ## 5. Preguntas abiertas
@@ -189,6 +192,8 @@ Principios ya acordados como recomendación:
 - **Sin backups**: Supabase Free no hace backups automáticos y ya se pausó una vez. Evaluar Supabase Pro (~25 USD/mes) o un respaldo propio periódico. Vercel Hobby es solo para uso no comercial.
 - Al pasar a reservas por receta quedaron **9 recetas emitidas sin labor** (N° 1, 4–10, 13) reservando stock: si ya se aplicaron, marcarlas "aplicada" o vincularlas a su labor.
 - Las órdenes de trabajo no descuentan ni reservan stock (solo la labor descuenta y la receta reserva).
+- Los ingresos de stock cargados antes del 2026-12-08 no tienen precio ni fecha de pago: no suman deuda (si eran compras a pagar, volver a cargarlos).
+- Los pagos están solo en USD (como el resto de la app).
 - Los campos y lotes existentes **no tienen coordenadas**: al editarlos las pide (ahora son obligatorias).
 - El historial de labores y la ficha del lote muestran solo el cultivo en curso; lo cerrado se ve en el informe de cierre. Evaluar un filtro por campaña en el historial si hace falta.
 - La base es **una sola para local y producción**: lo que se cargue en local queda en serio. Evaluar un proyecto/branch de Supabase aparte para desarrollo antes de entregar.
@@ -317,11 +322,12 @@ Principios ya acordados como recomendación:
 - **Stock por productor** en vez de por campo (migraciones 0011 y 0012): los 35 movimientos pasaron a su productor; las labores en campos sin productor no descuentan.
 - **Vencimiento del stock** (migración 0013) y pantalla **Por vencer** por mes; se descuenta primero lo que vence antes.
 - **Las recetas reservan stock** hasta que se registra la labor; Stock muestra existencia, reservado y disponible, y la receta el disponible del productor.
+- **Precio pagado y deudas con proveedores** (migración 0014): el ingreso guarda precio y "se paga el"; pantalla `/deudas` con saldo por productor y proveedor, qué hay que pagar cada mes y pagos sueltos. La labor propone el precio pagado del stock.
 - No se probó nada de stock en pantalla (requiere PIN): compila, lint y build sin errores; las migraciones se verificaron en la base.
-- Commits: `495f192`, `8d7dad1`, `62ad85a`.
+- Commits: `495f192`, `8d7dad1`, `62ad85a`, `17a0d0d`.
 
 **Próximos pasos:**
 1. `gh auth refresh -h github.com -s workflow` en una terminal propia → subir `.github/workflows/ping.yml` y dispararlo a mano para probar el aviso.
-2. Probar en el celular: ingreso con vencimiento, Por vencer, Stock por productor, receta con disponible y labor con receta (libera la reserva).
+2. Probar en el celular: ingreso con vencimiento, precio y "se paga después", Por vencer, Deudas con proveedores (pago parcial), Stock por productor, receta con disponible y labor con receta (libera la reserva y propone el precio pagado).
 3. Revisar con el ingeniero las 9 recetas emitidas sin labor que reservan stock.
 4. Decidir backups / plan pago de Supabase y Vercel ahora que el cliente usa la app en serio.
